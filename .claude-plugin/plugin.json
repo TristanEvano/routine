@@ -1,0 +1,61 @@
+{
+  "name": "routine",
+  "version": "1.7.1",
+  "description": "Routine: a pane beside the chat with the session's GitLab MR (state, conflicts, lag, pipeline, reviews), its Jira ticket and linked Sentry issues, kept per session and followed from what the session does.",
+  "types": "./types/index.d.ts",
+  "license": "MIT",
+  "userConfig": {
+    "gitlabHost": {
+      "type": "string",
+      "title": "Hôte GitLab",
+      "description": "Hôte des dépôts suivis (ex. gitlab.example.com). Vide : tout dépôt que glab sait lire. glab doit y être connecté : glab auth login --hostname <hôte>.",
+      "default": ""
+    },
+    "atlassianServer": {
+      "type": "string",
+      "title": "Serveur MCP Atlassian",
+      "description": "Nom ou identifiant exact du connecteur Atlassian, tel que /mcp l'affiche (pour un connecteur claude.ai : la partie entre mcp__ et __ des noms d'outils). Vide : Jira désactivé.",
+      "default": ""
+    },
+    "jiraSite": {
+      "type": "string",
+      "title": "Site Jira",
+      "description": "Hôte du site Jira Cloud (ex. example.atlassian.net). Vide : Jira désactivé.",
+      "default": ""
+    },
+    "ticketPrefixes": {
+      "type": "string",
+      "title": "Préfixes des tickets",
+      "description": "Préfixe Jira par dépôt (nom du dossier) : « mon-app=ABC, autre-app=XYZ », ou un seul préfixe pour tous. Vide : détecté dans chaque dépôt d'après ses derniers commits et branches.",
+      "default": ""
+    },
+    "sentryServer": {
+      "type": "string",
+      "title": "Serveur MCP Sentry",
+      "description": "Nom exact du serveur MCP Sentry, tel que /mcp l'affiche. Vide : Sentry désactivé.",
+      "default": ""
+    },
+    "sentryHost": {
+      "type": "string",
+      "title": "Hôte Sentry",
+      "description": "Hôte des liens Sentry à reconnaître dans les tickets (ex. sentry.io ou votre instance). Vide : Sentry désactivé.",
+      "default": ""
+    },
+    "startStatus": {
+      "type": "string",
+      "title": "État de démarrage Jira",
+      "description": "État où « Commencer » fait passer un ticket (ex. En cours). Vide : la première transition vers un état de la catégorie « en cours ».",
+      "default": ""
+    },
+    "closeStatus": {
+      "type": "string",
+      "title": "Chemin de clôture Jira",
+      "description": "États ou transitions que « Clôturer » enchaîne, séparés par « > » (ex. MR validée > A recetter ; 3 au plus). Vide : « Clôturer » propose les transitions possibles.",
+      "default": ""
+    }
+  },
+  "author": {
+    "name": "TristanEvano",
+    "url": "https://github.com/TristanEvano"
+  }
+}
