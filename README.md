@@ -3,6 +3,8 @@
 Mod Claude Code : un panneau à côté de la conversation qui suit la merge request GitLab de la session, son ticket
 Jira et les issues Sentry liées au ticket.
 
+![Routine : la vue Session (MR, pipeline, ticket, fils) puis la vue Mes travaux, avec des données fictives](assets/routine.gif)
+
 - **MR** : état (draft, fusionnable, mergée, fermée), conflits, retard sur la branche cible, rebase en un clic,
   passage draft / prête, taille du diff, auteur, assigné, relecteurs et leurs approbations.
 - **Pipeline** : barre de progression des jobs, durée, jobs en échec, relance.
