@@ -1262,6 +1262,102 @@ test('empty Atlassian and Sentry servers turn Jira and Sentry off', { options: {
   await ui.unmount()
 })
 
+test('empty Atlassian options: the connector listing getJiraIssue and its first Jira site are used', { options: { ...OPTIONS, atlassianServer: '', jiraSite: '' } }, async ($, on) => {
+  const calls: string[] = []
+  world(on, undefined, true, false)
+  on('tool.list', () => ({
+    value: [
+      { name: 'Bash', description: '', mcp: false },
+      { name: 'mcp__atlassian-example__getJiraIssue', description: '', mcp: true },
+    ],
+  }))
+  on('mcp.call', (_, e) => {
+    calls.push(`${e.server} ${e.tool} ${String(e.args.cloudId ?? '')}`)
+    const body =
+      e.tool === 'getAccessibleAtlassianResources'
+        ? { data: { resources: [{ cloudId: 'id-1', url: 'https://example.atlassian.net', products: [{ id: 'jira' }] }] } }
+        : ISSUE
+    return { value: { content: [{ type: 'text', text: JSON.stringify(body) }], isError: false } }
+  })
+  await $.session.start({ cwd: '/repo', surface: null, isInteractive: true })
+  await $.command.run(mr(''))
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  await ui.find({ type: 'Text', text: /Fils non résolus/ })
+  expect((await ui.find({ type: 'Text', text: /^🎫/ }))?.text).toBe('🎫 PROJ-1480 ')
+  expect(calls.filter(call => call.includes('getAccessibleAtlassianResources'))).toEqual(['atlassian-example getAccessibleAtlassianResources '])
+  expect(calls).toContain('atlassian-example getJiraIssue example.atlassian.net')
+  await ui.unmount()
+})
+
+test('a failed resources call leaves Jira off, and the next need detects it', { options: { ...OPTIONS, atlassianServer: '', jiraSite: '' } }, async ($, on) => {
+  let resourceCalls = 0
+  let isSignedIn = false
+  world(on, undefined, true, false)
+  on('tool.list', () => ({ value: [{ name: 'mcp__atlassian-example__getJiraIssue', description: '', mcp: true }] }))
+  on('mcp.call', (_, e) => {
+    if (e.tool !== 'getAccessibleAtlassianResources') {
+      return { value: { content: [{ type: 'text', text: JSON.stringify(ISSUE) }], isError: false } }
+    }
+    resourceCalls += 1
+    const body = JSON.stringify({ data: { resources: [{ cloudId: 'id-1', url: 'https://example.atlassian.net', products: [{ id: 'jira' }] }] } })
+    return { value: { content: [{ type: 'text', text: isSignedIn ? body : 'not authenticated' }], isError: !isSignedIn } }
+  })
+  await $.session.start({ cwd: '/repo', surface: null, isInteractive: true })
+  await $.command.run(mr(''))
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  await ui.find({ type: 'Text', text: /Fils non résolus/ })
+  expect(await ui.find({ type: 'Text', text: /^🎫 PROJ/ })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: /Jira :/ })).toBeUndefined()
+  const failed = resourceCalls
+  expect(failed).toBeGreaterThan(0)
+  isSignedIn = true
+  await $.command.run(mr(''))
+  expect((await ui.find({ type: 'Text', text: /^🎫/ }))?.text).toBe('🎫 PROJ-1480 ')
+  expect(resourceCalls).toBe(failed + 1)
+  await ui.unmount()
+})
+
+test('Atlassian server set, Jira site empty: the site is asked of that server', { options: { ...OPTIONS, jiraSite: '' } }, async ($, on) => {
+  const calls: string[] = []
+  world(on, undefined, true, false)
+  on('tool.list', () => ({ value: [{ name: 'mcp__other-example__getJiraIssue', description: '', mcp: true }] }))
+  on('mcp.call', (_, e) => {
+    calls.push(`${e.server} ${e.tool} ${String(e.args.cloudId ?? '')}`)
+    const body =
+      e.tool === 'getAccessibleAtlassianResources'
+        ? { data: { resources: [{ cloudId: 'id-1', url: 'https://example.atlassian.net', products: [{ id: 'jira' }] }] } }
+        : ISSUE
+    return { value: { content: [{ type: 'text', text: JSON.stringify(body) }], isError: false } }
+  })
+  await $.session.start({ cwd: '/repo', surface: null, isInteractive: true })
+  await $.command.run(mr(''))
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  await ui.find({ type: 'Text', text: /Fils non résolus/ })
+  expect((await ui.find({ type: 'Text', text: /^🎫/ }))?.text).toBe('🎫 PROJ-1480 ')
+  expect(calls).toContain('atlassian getAccessibleAtlassianResources ')
+  expect(calls).toContain('atlassian getJiraIssue example.atlassian.net')
+  expect(calls.some(call => call.startsWith('other-example'))).toBe(false)
+  await ui.unmount()
+})
+
+test('empty Atlassian options and no connector listing getJiraIssue: Jira stays off, silently', { options: { ...OPTIONS, atlassianServer: '', jiraSite: '' } }, async ($, on) => {
+  const calls: string[] = []
+  world(on, undefined, true, false)
+  on('tool.list', () => ({ value: [{ name: 'Bash', description: '', mcp: false }] }))
+  on('mcp.call', (_, e) => {
+    calls.push(e.server)
+    return { value: { content: [{ type: 'text', text: JSON.stringify(ISSUE) }], isError: false } }
+  })
+  await $.session.start({ cwd: '/repo', surface: null, isInteractive: true })
+  await $.command.run(mr(''))
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  await ui.find({ type: 'Text', text: /Fils non résolus/ })
+  expect(await ui.find({ type: 'Text', text: /^🎫 PROJ/ })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: /Jira :/ })).toBeUndefined()
+  expect(calls).toEqual([])
+  await ui.unmount()
+})
+
 test('another ticket prefix is read from the branch', { options: { ...OPTIONS, ticketPrefixes: 'ABC' } }, async ($, on) => {
   const asked: string[] = []
   world(on, undefined, false, false)

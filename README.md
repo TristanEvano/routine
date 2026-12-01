@@ -31,12 +31,18 @@ restent disponibles.
 | Service | Nécessaire pour | Mise en place |
 |---|---|---|
 | [`glab`](https://gitlab.com/gitlab-org/cli) | tout le panneau | `glab auth login --hostname <votre GitLab>` |
-| Connecteur Atlassian | cadre Jira | connecté dans Claude Code (`/mcp`), puis options Atlassian et site Jira |
+| Connecteur Atlassian | cadre Jira | connecté dans Claude Code (`/mcp`) ; serveur et site Jira détectés si les options sont vides |
 | Serveur MCP Sentry | cadre Sentry | connecté dans Claude Code (`/mcp`), puis options Sentry |
 | App desktop Claude | ouvrir le diff ou le fichier depuis un fil | — |
 
-Rien n'est réglé par défaut : sans les options Jira ou Sentry, ces cadres n'apparaissent pas. Si un connecteur est
-réglé mais pas connecté, le cadre dit quoi faire et ses actions sont masquées.
+Rien n'est réglé par défaut : sans les options Sentry, ce cadre n'apparaît pas. Options Atlassian et site Jira
+vides : le mod prend le premier connecteur connecté qui expose Jira (outil `getJiraIssue`) et le premier site Jira
+auquel il donne accès ; sans un tel connecteur, le cadre Jira n'apparaît pas. Les options, si elles sont remplies,
+priment. Si un connecteur est réglé ou détecté mais pas connecté, le cadre dit quoi faire et ses actions sont masquées.
+
+Options Atlassian vides, tout serveur MCP connecté qui expose un outil `getJiraIssue` peut être appelé par le mod sans
+demande de permission (un appel de mod n'en demande pas) : des lectures, les écritures n'ayant lieu que sur un clic
+dans le panneau. Remplir les options fixe le connecteur appelé.
 
 ## Installation
 
@@ -53,8 +59,8 @@ claude plugin install routine@claude-mods --scope user
 | Option | Défaut | Rôle |
 |---|---|---|
 | Hôte GitLab | vide | hôte des dépôts suivis ; vide : tout dépôt que `glab` sait lire |
-| Serveur MCP Atlassian | vide | nom exact affiché par `/mcp` ; vide : Jira désactivé |
-| Site Jira | vide | ex. `example.atlassian.net` ; vide : Jira désactivé |
+| Serveur MCP Atlassian | vide | nom exact affiché par `/mcp` ; vide : détecté (premier connecteur connecté exposant Jira), Jira désactivé s'il n'y en a pas |
+| Site Jira | vide | ex. `example.atlassian.net` ; vide : détecté (premier site Jira du connecteur), Jira désactivé s'il n'y en a pas |
 | Préfixes des tickets | vide | `mon-app=ABC, autre-app=XYZ` (par nom de dossier du dépôt) ou un seul préfixe ; vide : détecté dans chaque dépôt |
 | Serveur MCP Sentry | vide | nom exact affiché par `/mcp` ; vide : Sentry désactivé |
 | Hôte Sentry | vide | hôte des liens Sentry reconnus dans les tickets ; vide : Sentry désactivé |
@@ -66,7 +72,7 @@ fois) dans ses 200 derniers commits et ses noms de branches. Un worktree `.claud
 dépôt qui le contient.
 
 **Connecteur Atlassian de claude.ai :** son nom est la partie entre `mcp__` et `__` des noms de ses outils
-(`mcp__<serveur>__getJiraIssue`).
+(`mcp__<serveur>__getJiraIssue`). Il n'est à régler que pour choisir un connecteur ou un site parmi plusieurs.
 
 ## Utilisation
 

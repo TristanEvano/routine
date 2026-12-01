@@ -2,7 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
 import { COFFEE_TEXT, VIBE_TEXT, isCoffeeTime, isVibeRoll } from './eggs'
-import { DEFAULTS, detectPrefix, isJiraOn, isSentryOn, prefixFor, readConfig, remoteHost, sameStatus, sentryLinkPattern, statusNames, ticketPattern } from './config'
+import { DEFAULTS, detectPrefix, isJiraOn, isSentryOn, jiraServerFrom, jiraSiteFrom, prefixFor, readConfig, remoteHost, sameStatus, sentryLinkPattern, statusNames, ticketPattern, withJira } from './config'
 import type { Config } from './config'
 import { NO_MR, apply, emptyLink, forget, fromBash, fromJiraTool, fromPrompt, isSessionLink } from './context'
 import type { Detected } from './context'
@@ -39,14 +39,19 @@ const JIRA_TTL_MS = 5 * 60_000
 const REFRESH_AFTER = /\b(git\b[^\n|;&]*\bpush|glab\s+(mr|api|ci))\b/
 // Servers and hosts come from the options (config.ts). The Atlassian and Sentry servers are called by
 // the exact name set there: a call from a mod asks no permission, so no look-alike name is ever tried.
+// Left empty, the Atlassian server is the first one whose getJiraIssue tool the session lists.
 const LINK_TTL_MS = 30 * 24 * 3600_000
 const MAX_PAGES = 10
 // The desktop app's own panes (diff, file), shown through its ccd_view MCP server.
 const VIEW_SERVER = 'ccd_view'
 // Sentry issues read from one ticket, at most.
 const SENTRY_MAX = 3
-// The options in force, set by register.
+// The options in force, set by register, with the Atlassian server and Jira site detected when left empty.
 let config: Config = DEFAULTS
+// The session's Jira detection, kept once it got an answer (null: not tried, or to try again).
+let jiraDetection: Promise<void> | null = null
+// Counts session starts: a detection begun before the last one writes nothing.
+let jiraGeneration = 0
 const COMMENTS_SHOWN = 5
 // Width, in cells, of the label column in front of the pane's lists.
 const FIELD_WIDTH = 12
@@ -503,6 +508,37 @@ async function loadPipeline(
   }
 }
 
+// Fills the Atlassian server and Jira site the options leave empty, from the first connector exposing
+// getJiraIssue; nothing found leaves Jira off. Tried again until a connector is listed and answers.
+async function ensureJira($: EngineInterface): Promise<void> {
+  if (isJiraOn(config)) return
+  jiraDetection ??= detectJira($)
+  await jiraDetection
+}
+
+async function detectJira($: EngineInterface): Promise<void> {
+  const generation = jiraGeneration
+  const names = await $.tool
+    .list()
+    .then(tools => tools.map(tool => tool.name))
+    .catch(() => [] as string[])
+  const server = config.atlassianServer || jiraServerFrom(names) || ''
+  const site = server === '' ? null : config.jiraSite || (await accessibleSite($, server))
+  if (generation !== jiraGeneration) return
+  if (site === null) {
+    jiraDetection = null
+    return
+  }
+  config = withJira(config, server, site)
+}
+
+// The Jira site the connector gives access to, '' when it answers none, null when the call failed.
+async function accessibleSite($: EngineInterface, server: string): Promise<string | null> {
+  const result = await $.mcp.call(server, 'getAccessibleAtlassianResources', {}).catch(() => null)
+  if (result === null || result.isError) return null
+  return jiraSiteFrom(result.content.map(block => (block.type === 'text' ? block.text : '')).join('')) ?? ''
+}
+
 // One call on the Atlassian connector.
 async function atlassian(
   $: EngineInterface,
@@ -646,6 +682,7 @@ async function jiraFor(
   previous: MrSnapshot | null,
   checkedAt: number,
 ): Promise<JiraIssue | null> {
+  if (key !== null) await ensureJira($)
   if (key === null || !isJiraOn(config)) {
     return null
   }
@@ -1075,6 +1112,7 @@ async function newlyFinished($: EngineInterface): Promise<FinishedTool[]> {
 
 async function learnFromTool($: EngineInterface, done: FinishedTool): Promise<void> {
   if (done.tool.startsWith('mcp__')) {
+    await ensureJira($)
     await learn($, fromJiraTool(done.tool, done.input, done.output, config)).catch(() => undefined)
     return
   }
@@ -1340,6 +1378,7 @@ async function loadWork($: EngineInterface): Promise<WorkSnapshot> {
   }
 
   const tickets: JiraTicket[] = []
+  await ensureJira($)
   if (isJiraOn(config)) {
     const found = await atlassian($, 'searchJiraIssuesUsingJql', {
       jql: 'assignee = currentUser() AND statusCategory != Done ORDER BY updated DESC',
@@ -1616,6 +1655,9 @@ export const register: Register = (on, options) => {
   on('session.start', async ($, e, next) => {
     const started = await next(e)
     cwd = e.cwd
+    config = readConfig(options as Readonly<Record<string, unknown>>)
+    jiraDetection = null
+    jiraGeneration += 1
     const remotes = await $.process
       .run(['git', 'remote', '-v'], { cwd, timeoutMs: 5_000 })
       .catch(() => null)
@@ -1630,7 +1672,8 @@ export const register: Register = (on, options) => {
     } else {
       isGitlabRepo = false
     }
-    config = { ...config, ticketPrefix: isGitlabRepo ? await resolvePrefix($, cwd) : '' }
+    const ticketPrefix = isGitlabRepo ? await resolvePrefix($, cwd) : ''
+    config = { ...config, ticketPrefix }
     await update($, isLoading, () => false)
     await update($, rerun, () => 'idle')
     await update($, rebase, () => 'idle')

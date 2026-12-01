@@ -1,6 +1,6 @@
 {
   "name": "routine",
-  "version": "1.7.1",
+  "version": "1.8.0",
   "description": "Routine: a pane beside the chat with the session's GitLab MR (state, conflicts, lag, pipeline, reviews), its Jira ticket and linked Sentry issues, kept per session and followed from what the session does.",
   "types": "./types/index.d.ts",
   "license": "MIT",
@@ -14,13 +14,13 @@
     "atlassianServer": {
       "type": "string",
       "title": "Serveur MCP Atlassian",
-      "description": "Nom ou identifiant exact du connecteur Atlassian, tel que /mcp l'affiche (pour un connecteur claude.ai : la partie entre mcp__ et __ des noms d'outils). Vide : Jira désactivé.",
+      "description": "Nom ou identifiant exact du connecteur Atlassian, tel que /mcp l'affiche (pour un connecteur claude.ai : la partie entre mcp__ et __ des noms d'outils). Vide : le premier connecteur connecté qui expose Jira.",
       "default": ""
     },
     "jiraSite": {
       "type": "string",
       "title": "Site Jira",
-      "description": "Hôte du site Jira Cloud (ex. example.atlassian.net). Vide : Jira désactivé.",
+      "description": "Hôte du site Jira Cloud (ex. example.atlassian.net). Vide : le premier site Jira du connecteur.",
       "default": ""
     },
     "ticketPrefixes": {

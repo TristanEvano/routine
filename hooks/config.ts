@@ -1,6 +1,7 @@
 // The mod's options (plugin.json userConfig), checked. Nothing is set by default: an empty host or
-// server turns that service off, an empty GitLab host means any GitLab glab knows, and the ticket
-// prefix is found per repository unless the options name it.
+// server turns that service off (the Atlassian server and the Jira site are detected when left empty),
+// an empty GitLab host means any GitLab glab knows, and the ticket prefix is found per repository
+// unless the options name it.
 
 export type Config = {
   gitlabHost: string
@@ -124,6 +125,50 @@ export function sameStatus(name: string, wanted: string): boolean {
 
 export function isJiraOn(config: Config): boolean {
   return config.atlassianServer !== '' && config.jiraSite !== ''
+}
+
+// The server of the first tool named mcp__<server>__getJiraIssue among the session's tools, null if none.
+export function jiraServerFrom(toolNames: readonly string[]): string | null {
+  for (const name of toolNames) {
+    const server = /^mcp__(.+)__getJiraIssue$/.exec(name)?.[1] ?? ''
+    if (SERVER.test(server)) return server
+  }
+  return null
+}
+
+type Resource = { url?: unknown; products?: unknown; scopes?: unknown }
+
+// Jira is among a resource's products (or scopes), or the resource lists neither.
+function hasJira(resource: Resource): boolean {
+  const products = Array.isArray(resource.products) ? resource.products : null
+  const scopes = Array.isArray(resource.scopes) ? resource.scopes : null
+  if (products === null && scopes === null) return true
+  const named = [...(products ?? []).map(one => (one as { id?: unknown } | null)?.id), ...(scopes ?? [])]
+  return named.some(one => typeof one === 'string' && one.includes('jira'))
+}
+
+// The site host of the first Jira resource in a getAccessibleAtlassianResources answer, null if none.
+export function jiraSiteFrom(body: string): string | null {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(body)
+  } catch {
+    return null
+  }
+  const wrapped = parsed as { data?: { resources?: unknown }; resources?: unknown } | null
+  const list = Array.isArray(parsed) ? parsed : (wrapped?.data?.resources ?? wrapped?.resources)
+  for (const resource of Array.isArray(list) ? (list as Resource[]) : []) {
+    if (resource === null || typeof resource.url !== 'string' || !hasJira(resource)) continue
+    const host = /^https:\/\/([^/]+)/i.exec(resource.url)?.[1]?.toLowerCase() ?? ''
+    if (HOST.test(host)) return host
+  }
+  return null
+}
+
+// The config with a detected Atlassian server and Jira site, the options winning; unchanged unless both are known.
+export function withJira(config: Config, server: string, site: string): Config {
+  if (server === '' || site === '') return config
+  return { ...config, atlassianServer: config.atlassianServer || server, jiraSite: config.jiraSite || site }
 }
 
 export function isSentryOn(config: Config): boolean {
