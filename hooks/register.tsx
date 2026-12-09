@@ -1652,6 +1652,24 @@ async function tick($: EngineInterface): Promise<void> {
 export const register: Register = (on, options) => {
   config = readConfig(options as Readonly<Record<string, unknown>>)
 
+  // Lends other mods `$.routine.togglePane()`: a mod cannot open or close another one's pane.
+  on('engine.create', async (_$, e, next) => {
+    const beneath = await next(e)
+    // Closes the pane when it is shown, else opens it (or brings it forward); resolves whether it is now open.
+    const togglePane = async (): Promise<boolean> => {
+      const panes = await beneath.ui.panes()
+      if (panes.some(pane => pane.id === PANE && pane.isShown)) {
+        await beneath.ui.close({ id: PANE })
+        return false
+      }
+      await beneath.ui.open({ id: PANE, title: TITLE })
+      return true
+    }
+    // Whether the pane is the one the surface shows.
+    const isPaneShown = async (): Promise<boolean> => (await beneath.ui.panes()).some(pane => pane.id === PANE && pane.isShown)
+    return { ...beneath, routine: { togglePane, isPaneShown } }
+  })
+
   on('session.start', async ($, e, next) => {
     const started = await next(e)
     cwd = e.cwd

@@ -1,6 +1,6 @@
 {
   "name": "routine",
-  "version": "1.8.0",
+  "version": "1.9.0",
   "description": "Routine: a pane beside the chat with the session's GitLab MR (state, conflicts, lag, pipeline, reviews), its Jira ticket and linked Sentry issues, kept per session and followed from what the session does.",
   "types": "./types/index.d.ts",
   "license": "MIT",

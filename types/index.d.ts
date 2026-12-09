@@ -178,7 +178,19 @@ export type TimerEntry = {
   isPaused: boolean
 }
 
+// What routine adds to `$` for other mods: open or close its pane.
+export type Routine = {
+  // Opens the pane (or brings it forward), or closes it when shown; resolves whether it is now open.
+  togglePane: () => Promise<boolean>
+  // Whether the pane is the one the surface shows.
+  isPaneShown: () => Promise<boolean>
+}
+
 declare module 'claude-code' {
+  interface EngineInterface {
+    routine: Routine
+  }
+
   interface PluginState {
     'routine': {
       snapshot: Shaped<MrSnapshot | null>

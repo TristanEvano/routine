@@ -1,5 +1,5 @@
 import { expect, mock, test } from 'claude-code/testing'
-import type { Engine, MockClock } from 'claude-code/testing'
+import type { Engine, MockClock, Plugin } from 'claude-code/testing'
 import type { CommandRunInput, On, ProcessRunResult, PromptSubmitInput, SessionMessage } from 'claude-code'
 
 import { dayOf } from '../hooks/timer'
@@ -2412,3 +2412,38 @@ test('an easter egg also shows at the top of the pane, until ✕', { options: OP
   await ui.unmount()
 })
 
+
+// Another mod calling the noun routine lends, as session-manager does.
+const CALLER: Plugin = {
+  name: 'caller',
+  register: on => {
+    // At its session start it opens routine's pane, then closes it.
+    on('session.start', async ($, e, next) => {
+      const started = await next(e)
+      if ((await $.routine.togglePane()) && !(await $.routine.togglePane())) $.ui.log('toggled')
+      return started
+    })
+  },
+}
+
+test('$.routine.togglePane opens the pane for another mod, then closes it once shown', { options: OPTIONS, plugins: [CALLER] }, async ($, on) => {
+  mock.clock(on, { now: Date.parse('2026-11-26T15:00:00Z') })
+  on('command.register', () => ({ value: { command: 'mr' } }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('process.run', () => ran('', 1, 'not a repository'))
+  let shown = false
+  const calls: string[] = []
+  on('ui.open', (_, e) => {
+    calls.push(`open ${e.id}`)
+    shown = true
+    return { value: { isPlaced: true } }
+  })
+  on('ui.close', (_, e) => {
+    calls.push(`close ${e.id}`)
+    shown = false
+    return { value: undefined }
+  })
+  on('ui.panes', () => ({ value: shown ? [{ id: 'routine', title: 'Routine', isShown: true, isFocused: false, isPlaced: true }] : [] }))
+  await $.session.start({ cwd: '/elsewhere', surface: 'terminal', isInteractive: true })
+  expect(calls).toEqual(['open routine', 'close routine'])
+})

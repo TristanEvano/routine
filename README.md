@@ -76,7 +76,8 @@ dépôt qui le contient.
 
 ## Utilisation
 
-- Le panneau s'ouvre seul dans l'app desktop ; dans le terminal : `/mr`.
+- Le panneau s'ouvre seul dans l'app desktop ; dans le terminal : `/mr`. Avec le mod session-manager, le bouton `🧭` du
+  bandeau l'ouvre ou le ferme.
 - `/mr 123`, `/mr !123` ou `/mr feature/x` : rattache une MR à la session.
 - `/mr ABC-42` : rattache un ticket.
 - `/mr` seul : revient à la MR de la branche et à son ticket.
@@ -133,6 +134,12 @@ les lignes à clôturer.
 
 Les deux boutons 🤖 sont les seules actions qui consomment des tokens : chacun envoie un seul prompt à la session.
 Sans Jira configuré, la vue liste les MR seules, avec « Ranger » pour seul bouton.
+
+## Pour les autres mods
+
+Routine prête à tout mod chargé avec lui `$.routine.togglePane()` (ouvre le panneau, ou le ferme quand il est affiché ;
+rend `true` s'il est ouvert ensuite) et `$.routine.isPaneShown()`. Sans routine, `$.routine` n'existe pas : appeler
+dans un `try`.
 
 ## Développement
 
