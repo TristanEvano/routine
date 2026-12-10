@@ -2447,3 +2447,26 @@ test('$.routine.togglePane opens the pane for another mod, then closes it once s
   await $.session.start({ cwd: '/elsewhere', surface: 'terminal', isInteractive: true })
   expect(calls).toEqual(['open routine', 'close routine'])
 })
+
+test('$.routine.togglePane brings the pane forward from behind another tab', { options: OPTIONS, plugins: [CALLER] }, async ($, on) => {
+  mock.clock(on, { now: Date.parse('2026-11-26T15:00:00Z') })
+  on('command.register', () => ({ value: { command: 'mr' } }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('process.run', () => ran('', 1, 'not a repository'))
+  let pane: 'none' | 'behind' | 'shown' = 'behind'
+  const calls: string[] = []
+  on('ui.open', (_, e) => {
+    calls.push(`open ${e.id}`)
+    pane = 'shown'
+    return { value: { isPlaced: true } }
+  })
+  on('ui.close', (_, e) => {
+    calls.push(`close ${e.id}`)
+    pane = 'none'
+    return { value: undefined }
+  })
+  on('ui.panes', () => ({ value: pane === 'none' ? [] : [{ id: 'routine', title: 'Routine', isShown: pane === 'shown', isFocused: false, isPlaced: true }] }))
+  await $.session.start({ cwd: '/elsewhere', surface: 'terminal', isInteractive: true })
+  // Behind a tab: brought forward (closed, reopened), then closed once shown.
+  expect(calls).toEqual(['close routine', 'open routine', 'close routine'])
+})

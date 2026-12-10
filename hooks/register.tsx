@@ -1620,6 +1620,13 @@ async function egg($: EngineInterface, name: 'coffee' | 'vibe', text: string): P
   await update($, eggRef, () => ({ text, until: shownAt + EGG_SHOWN_MS }))
 }
 
+// Opens the pane, or brings it forward from behind another pane's tab: an open of an open id only retitles it.
+async function showPane($: EngineInterface): Promise<void> {
+  const panes = await $.ui.panes().catch(() => [])
+  if (panes.some(pane => pane.id === PANE && !pane.isShown)) await $.ui.close({ id: PANE })
+  await $.ui.open({ id: PANE, title: TITLE })
+}
+
 async function tick($: EngineInterface): Promise<void> {
   const shownEgg = await read($, eggRef)
   if (shownEgg !== null && (await $.clock.now()) >= shownEgg.until) await update($, eggRef, () => null)
@@ -1655,13 +1662,15 @@ export const register: Register = (on, options) => {
   // Lends other mods `$.routine.togglePane()`: a mod cannot open or close another one's pane.
   on('engine.create', async (_$, e, next) => {
     const beneath = await next(e)
-    // Closes the pane when it is shown, else opens it (or brings it forward); resolves whether it is now open.
+    // Closes the pane when it is shown, else opens it or brings it forward; resolves whether it is now open.
     const togglePane = async (): Promise<boolean> => {
       const panes = await beneath.ui.panes()
       if (panes.some(pane => pane.id === PANE && pane.isShown)) {
         await beneath.ui.close({ id: PANE })
         return false
       }
+      // Behind another pane's tab, as showPane: an open of an open id only retitles it.
+      if (panes.some(pane => pane.id === PANE)) await beneath.ui.close({ id: PANE })
       await beneath.ui.open({ id: PANE, title: TITLE })
       return true
     }
@@ -1742,7 +1751,7 @@ export const register: Register = (on, options) => {
       // glab would read it as an option.
       return { text: `/mr : « ${asked} » n'est ni une branche, ni un numéro de MR, ni un ticket.` }
     }
-    await $.ui.open({ id: PANE, title: TITLE })
+    await showPane($)
     if (asked === '') {
       await saveLink($, { ...(await currentLink($)), activeMr: null, activeTicket: null })
       await update($, snapshot, () => null)
