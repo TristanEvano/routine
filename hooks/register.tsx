@@ -2,7 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
 import { COFFEE_TEXT, VIBE_TEXT, isCoffeeTime, isVibeRoll } from './eggs'
-import { DEFAULTS, detectPrefix, isJiraOn, isSentryOn, jiraServerFrom, jiraSiteFrom, prefixFor, readConfig, remoteHost, sameStatus, sentryLinkPattern, statusNames, ticketPattern, withJira } from './config'
+import { DEFAULTS, detectPrefix, isJiraOn, isSentryOn, jiraServerFrom, jiraSiteFrom, prefixFor, readConfig, remoteHost, sameStatus, sentryLinkPattern, statusNames, ticketPattern, withJira, withRepository } from './config'
 import type { Config } from './config'
 import { NO_MR, apply, emptyLink, forget, fromBash, fromJiraTool, fromPrompt, isSessionLink } from './context'
 import type { Detected } from './context'
@@ -265,6 +265,16 @@ async function repositoryName($: EngineInterface, folder: string): Promise<strin
   }
   const top = await $.process.run(['git', 'rev-parse', '--show-toplevel'], { cwd: folder, timeoutMs: 5_000 }).catch(() => null)
   return top?.exitCode === 0 ? (top.stdout.trim().split('/').filter(Boolean).pop() ?? '') : ''
+}
+
+// The text of the repository's .git/claude-mods/routine.json (shared by the clone and its worktrees), null when none.
+async function repositoryFile($: EngineInterface, folder: string): Promise<string | null> {
+  const common = await $.process
+    .run(['git', 'rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: folder, timeoutMs: 5_000 })
+    .catch(() => null)
+  if (common?.exitCode !== 0 || common.stdout.trim() === '') return null
+  const file = await $.fs.read(`${common.stdout.trim()}/claude-mods/routine.json`).catch(() => null)
+  return typeof file === 'string' ? file : null
 }
 
 // The ticket prefix of the session's repository: the options first, else the commits and branches.
@@ -1682,7 +1692,7 @@ export const register: Register = (on, options) => {
   on('session.start', async ($, e, next) => {
     const started = await next(e)
     cwd = e.cwd
-    config = readConfig(options as Readonly<Record<string, unknown>>)
+    config = readConfig(withRepository(options as Readonly<Record<string, unknown>>, await repositoryFile($, cwd)))
     jiraDetection = null
     jiraGeneration += 1
     const remotes = await $.process

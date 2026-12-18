@@ -74,6 +74,18 @@ dépôt qui le contient.
 **Connecteur Atlassian de claude.ai :** son nom est la partie entre `mcp__` et `__` des noms de ses outils
 (`mcp__<serveur>__getJiraIssue`). Il n'est à régler que pour choisir un connecteur ou un site parmi plusieurs.
 
+### Options d'un dépôt
+
+Pour changer des options dans un seul dépôt, écrivez-les dans `.git/claude-mods/routine.json` de son clone (jamais
+versionné, commun au clone et à ses worktrees). Les clés sont les noms des options (`gitlabHost`, `atlassianServer`,
+`jiraSite`, `ticketPrefixes`, `sentryServer`, `sentryHost`, `startStatus`, `closeStatus`), les valeurs du texte écrit
+comme dans `/config`. Une option absente du fichier garde sa valeur globale ; un fichier illisible est ignoré. Lu au
+démarrage de la session.
+
+```json
+{ "sentryServer": "", "closeStatus": "A recetter" }
+```
+
 ## Utilisation
 
 - Le panneau s'ouvre seul dans l'app desktop ; dans le terminal : `/mr`. Avec le mod session-manager, le bouton `🧭` du

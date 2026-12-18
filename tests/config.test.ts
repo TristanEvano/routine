@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { DEFAULTS, isJiraOn, jiraServerFrom, jiraSiteFrom, withJira } from '../hooks/config'
+import { DEFAULTS, isJiraOn, jiraServerFrom, jiraSiteFrom, withJira, withRepository } from '../hooks/config'
 
 test('the Atlassian server is the first one listing getJiraIssue', () => {
   expect(
@@ -46,4 +46,12 @@ test('detected values fill only what the options leave empty, and only both at o
   expect([half.atlassianServer, half.jiraSite]).toEqual(['chosen', 'example.atlassian.net'])
   expect(withJira(DEFAULTS, 'atlassian-example', '')).toEqual(DEFAULTS)
   expect(isJiraOn(withJira(DEFAULTS, '', 'example.atlassian.net'))).toBe(false)
+})
+
+test("a repository's file replaces only the known options it gives as text", () => {
+  const global = { gitlabHost: 'gitlab.example.com', sentryServer: 'sentry' }
+  expect(withRepository(global, '{"sentryServer": "", "gitlabHost": 3, "other": "x"}')).toEqual({ gitlabHost: 'gitlab.example.com', sentryServer: '' })
+  expect(withRepository(global, null)).toBe(global)
+  expect(withRepository(global, 'not json')).toBe(global)
+  expect(withRepository(global, '["sentryServer"]')).toBe(global)
 })

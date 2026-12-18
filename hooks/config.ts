@@ -41,6 +41,22 @@ function pick(value: unknown, pattern: RegExp, normalize: (raw: string) => strin
   return pattern.test(raw) ? raw : ''
 }
 
+const OPTION_NAMES = ['gitlabHost', 'atlassianServer', 'jiraSite', 'ticketPrefixes', 'sentryServer', 'sentryHost', 'startStatus', 'closeStatus']
+
+// The options of one repository: the global ones, each given as text by its .git/claude-mods/routine.json replaced.
+// No file, unreadable, or not a JSON object: the global options alone.
+export function withRepository(options: Readonly<Record<string, unknown>>, file: string | null): Readonly<Record<string, unknown>> {
+  if (file === null) return options
+  try {
+    const parsed: unknown = JSON.parse(file)
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return options
+    const own = Object.entries(parsed).filter(([key, value]) => OPTION_NAMES.includes(key) && typeof value === 'string')
+    return { ...options, ...Object.fromEntries(own) }
+  } catch {
+    return options
+  }
+}
+
 export function readConfig(options: Readonly<Record<string, unknown>>): Config {
   const lower = (raw: string) => raw.toLowerCase()
   const same = (raw: string) => raw

@@ -569,7 +569,7 @@ test('outside a gitlab.example.com repository nothing runs by itself', { options
     return ran('origin\tgit@github.com:me/x.git (fetch)\n', 0, '')
   })
   await $.session.start({ cwd: '/other', surface: null, isInteractive: true })
-  expect(asked).toEqual(['git remote -v'])
+  expect(asked).toEqual(['git rev-parse --path-format=absolute --git-common-dir', 'git remote -v'])
   expect(opened).toEqual([])
 })
 
@@ -2469,4 +2469,31 @@ test('$.routine.togglePane brings the pane forward from behind another tab', { o
   await $.session.start({ cwd: '/elsewhere', surface: 'terminal', isInteractive: true })
   // Behind a tab: brought forward (closed, reopened), then closed once shown.
   expect(calls).toEqual(['close routine', 'open routine', 'close routine'])
+})
+
+test("the repository's .git/claude-mods/routine.json replaces the options it gives", { options: OPTIONS }, async ($, on) => {
+  const asked: string[] = []
+  const read: string[] = []
+  const opened: string[] = []
+  mock.clock(on, { now: 0 })
+  on('command.register', () => ({ value: { command: 'mr' } }))
+  on('ui.open', (_, e) => {
+    opened.push(e.id)
+    return { value: { isPlaced: true } }
+  })
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('process.run', (_, e) => {
+    asked.push(e.argv.join(' '))
+    if (e.argv.includes('--git-common-dir')) return ran('/repo/.git\n', 0, '')
+    return ran('origin\tgit@gitlab.example.com:acme/app.git (fetch)\n', 0, '')
+  })
+  on('fs.read', (_, e) => {
+    read.push(e.path)
+    // Another GitLab host than the repository's: under the global options it would be followed.
+    return { value: '{"gitlabHost": "gitlab.other.com"}' }
+  })
+  await $.session.start({ cwd: '/repo', surface: null, isInteractive: true })
+  expect(read).toEqual(['/repo/.git/claude-mods/routine.json'])
+  expect(asked).toEqual(['git rev-parse --path-format=absolute --git-common-dir', 'git remote -v'])
+  expect(opened).toEqual([])
 })
